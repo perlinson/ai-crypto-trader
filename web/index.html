@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 AI加密货币交易信号系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f1a 100%);
+            min-height: 100vh;
+            color: #e8e8e8;
+        }
+        .container { max-width: 1600px; margin: 0 auto; padding: 20px; }
+        
+        /* 头部 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: rgba(0,0,0,0.4);
+            border-bottom: 1px solid rgba(255,215,0,0.3);
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 24px;
+            background: linear-gradient(90deg, #ffd700, #ff8c00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .market-status {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        .status-item {
+            text-align: center;
+        }
+        .status-label {
+            font-size: 10px;
+            color: #888;
+            text-transform: uppercase;
+        }
+        .status-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00ff88;
+        }
+        .status-value.red { color: #ff4757; }
+        
+        /* 统计卡片 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        .stat-label { font-size: 11px; color: #888; text-transform: uppercase; }
+        .stat-card.buy { border-color: rgba(0,255,136,0.3); }
+        .stat-card.sell { border-color: rgba(255,71,87,0.3); }
+        .stat-card.neutral { border-color: rgba(255,215,0,0.3); }
+        
+        /* 主网格 */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+        }
+        @media (max-width: 1200px) { .main-grid { grid-template-columns: 1fr; } }
+        
+        /* 面板 */
+        .panel {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-title {
+            color: #ffd700;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        /* 信号列表 */
+        .signal-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .signal-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: grid;
+            grid-template-columns: 80px 1fr 100px 80px;
+            gap: 15px;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .signal-item:hover { background: rgba(255,255,255,0.03); }
+        .signal-item.strong-buy { border-left: 3px solid #00ff88; }
+        .signal-item.buy { border-left: 3px solid #00cc88; }
+        .signal-item.neutral { border-left: 3px solid #ffd700; }
+        .signal-item.sell { border-left: 3px solid #ff6b81; }
+        .signal-item.strong-sell { border-left: 3px solid #ff4757; }
+        
+        .symbol {
+            font-weight: 700;
+            font-size: 16px;
+        }
+        .signal-info {
+            font-size: 11px;
+            color: #888;
+        }
+        .signal-price {
+            text-align: right;
+        }
+        .price-value {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .price-change {
+            font-size: 11px;
+        }
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .confidence-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+        
+        /* 信号详情 */
+        .signal-detail {
+            padding: 20px;
+            display: none;
+        }
+        .signal-detail.active { display: block; }
+        
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .detail-symbol {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        .detail-signal {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .trade-info {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .trade-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        .trade-label {
+            font-size: 10px;
+            color: #888;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        .trade-value {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .trade-value.green { color: #00ff88; }
+        .trade-value.red { color: #ff4757; }
+        .trade-value.yellow { color: #ffd700; }
+        
+        /* 指标网格 */
+        .indicators-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .indicator-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .indicator-name {
+            font-size: 12px;
+            color: #888;
+        }
+        .indicator-value {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        /* 预测 */
+        .prediction-box {
+            background: rgba(255,215,0,0.1);
+            border: 1px solid rgba(255,215,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .prediction-title {
+            font-size: 12px;
+            color: #ffd700;
+            margin-bottom: 8px;
+        }
+        .prediction-text {
+            font-size: 14px;
+            color: #fff;
+        }
+        
+        /* 风险指示 */
+        .risk-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .risk-item {
+            flex: 1;
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            text-align: center;
+            font-size: 11px;
+        }
+        .risk-item.active {
+            background: rgba(0,255,136,0.1);
+            border: 1px solid rgba(0,255,136,0.3);
+        }
+        
+        /* 图表区域 */
+        .chart-area {
+            padding: 20px;
+            height: 300px;
+        }
+        
+        /* 观察列表 */
+        .watchlist {
+            padding: 15px;
+        }
+        .watch-item {
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .watch-symbol {
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .watch-price {
+            font-size: 13px;
+        }
+        
+        /* 按钮 */
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #000;
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .btn:hover { transform: translateY(-2px); }
+        
+        /* Tab */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .tab {
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .tab:hover { color: #fff; }
+        .tab.active { color: #ffd700; border-bottom: 2px solid #ffd700; }
+        
+        /* 扫描按钮 */
+        .scan-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            border: none;
+            border-radius: 30px;
+            color: #000;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255,215,0,0.3);
+            z-index: 100;
+            transition: all 0.3s;
+        }
+        .scan-btn:hover { transform: scale(1.05); }
+        .scan-btn.loading { opacity: 0.7; cursor: wait; }
+        
+        /* 加载动画 */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        .loading.active { display: block; }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #ffd700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* 刷新时间 */
+        .last-update {
+            font-size: 11px;
+            color: #888;
+            text-align: center;
+            padding: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 AI加密货币交易信号系统</h1>
+        <div class="market-status">
+            <div class="status-item">
+                <div class="status-label">BTC</div>
+                <div class="status-value" id="btcPrice">$45,234</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">ETH</div>
+                <div class="status-value" id="ethPrice">$2,567</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">市场</div>
+                <div class="status-value" id="marketStatus">🟢 活跃</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <!-- 统计卡片 -->
+        <div class="stats-grid">
+            <div class="stat-card buy">
+                <div class="stat-value green" id="buySignals">3</div>
+                <div class="stat-label">买入信号</div>
+            </div>
+            <div class="stat-card sell">
+                <div class="stat-value red" id="sellSignals">1</div>
+                <div class="stat-label">卖出信号</div>
+            </div>
+            <div class="stat-card neutral">
+                <div class="stat-value" id="avgConfidence">78%</div>
+                <div class="stat-label">平均置信度</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalPairs">12</div>
+                <div class="stat-label">监控币种</div>
+            </div>
+        </div>
+        
+        <div class="main-grid">
+            <!-- 信号列表 -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-title">📊 实时交易信号</span>
+                    <div>
+                        <button class="btn btn-secondary" onclick="exportCSV()">📄 导出CSV</button>
+                    </div>
+                </div>
+                <div class="tabs">
+                    <button class="tab active" onclick="filterSignals('all')">全部</button>
+                    <button class="tab" onclick="filterSignals('buy')">买入</button>
+                    <button class="tab" onclick="filterSignals('sell')">卖出</button>
+                    <button class="tab" onclick="filterSignals('strong')">强信号</button>
+                </div>
+                <div class="signal-list" id="signalList">
+                    <!-- 动态生成 -->
+                </div>
+                <div class="last-update" id="lastUpdate">最后更新: --</div>
+            </div>
+            
+            <!-- 详情面板 -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-title">🎯 信号详情</span>
+                </div>
+                <div class="signal-detail active" id="detailPanel">
+                    <div class="detail-header">
+                        <div>
+                            <div class="detail-symbol" id="detailSymbol">BTC/USDT</div>
+                            <div style="font-size: 12px; color: #888; margin-top: 5px;" id="detailExchange">BINANCE</div>
+                        </div>
+                        <div class="detail-signal" id="detailSignal">🟢 买入</div>
+                    </div>
+                    
+                    <div class="trade-info">
+                        <div class="trade-item">
+                            <div class="trade-label">当前价格</div>
+                            <div class="trade-value" id="detailPrice">$45,234</div>
+                        </div>
+                        <div class="trade-item">
+                            <div class="trade-label">入场价格</div>
+                            <div class="trade-value green" id="detailEntry">$45,100</div>
+                        </div>
+                        <div class="trade-item">
+                            <div class="trade-label">止损</div>
+                            <div class="trade-value red" id="detailSL">$44,500</div>
+                        </div>
+                        <div class="trade-item">
+                            <div class="trade-label">止盈</div>
+                            <div class="trade-value yellow" id="detailTP">$46,500</div>
+                        </div>
+                        <div class="trade-item">
+                            <div class="trade-label">盈亏比</div>
+                            <div class="trade-value" id="detailRR">1:2.5</div>
+                        </div>
+                        <div class="trade-item">
+                            <div class="trade-label">置信度</div>
+                            <div class="trade-value" id="detailConfidence">85%</div>
+                        </div>
+                    </div>
+                    
+                    <div class="prediction-box">
+                        <div class="prediction-title">🤖 AI预测</div>
+                        <div class="prediction-text" id="detailPrediction">
+                            温和看涨，有望突破 $45,500 阻力位
+                        </div>
+                    </div>
+                    
+                    <div class="risk-box">
+                        <div class="risk-item" id="riskLow">低风险</div>
+                        <div class="risk-item active" id="riskMed">中风险</div>
+                        <div class="risk-item" id="riskHigh">高风险</div>
+                    </div>
+                    
+                    <div class="indicators-grid" id="indicatorsGrid">
+                        <div class="indicator-item">
+                            <span class="indicator-name">RSI (14)</span>
+                            <span class="indicator-value" id="indRSI">42.5</span>
+                        </div>
+                        <div class="indicator-item">
+                            <span class="indicator-name">MACD</span>
+                            <span class="indicator-value" id="indMACD">金叉</span>
+                        </div>
+                        <div class="indicator-item">
+                            <span class="indicator-name">EMA20</span>
+                            <span class="indicator-value" id="indEMA20">多头</span>
+                        </div>
+                        <div class="indicator-item">
+                            <span class="indicator-name">成交量</span>
+                            <span class="indicator-value" id="indVolume">1.8x</span>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary" style="width: 100%;">复制交易计划</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 观察列表 -->
+        <div class="panel" style="margin-top: 20px;">
+            <div class="panel-header">
+                <span class="panel-title">👀 观察列表</span>
+                <button class="btn btn-secondary" onclick="addToWatchlist()">+ 添加</button>
+            </div>
+            <div class="watchlist" id="watchlist">
+                <div class="watch-item">
+                    <span class="watch-symbol">BTC/USDT</span>
+                    <span class="watch-price">$45,234</span>
+                </div>
+                <div class="watch-item">
+                    <span class="watch-symbol">ETH/USDT</span>
+                    <span class="watch-price">$2,567</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 扫描按钮 -->
+    <button class="scan-btn" id="scanBtn" onclick="scanMarket()">
+        🔄 扫描市场
+    </button>
+
+    <script>
+        // 模拟数据
+        const mockSignals = [
+            {
+                symbol: "BTC/USDT",
+                signal: "STRONG_BUY",
+                confidence: 0.85,
+                price: 45234.56,
+                change: 2.5,
+                entry: 45100,
+                stopLoss: 44500,
+                takeProfit: 46500,
+                rsi: 42.5,
+                macd: "GOLDEN_CROSS",
+                ema: "BULLISH",
+                volume: 1.8,
+                prediction: "强烈看涨，目标位 $46,500",
+                risk: "LOW"
+            },
+            {
+                symbol: "ETH/USDT",
+                signal: "BUY",
+                confidence: 0.78,
+                price: 2567.89,
+                change: 3.2,
+                entry: 2550,
+                stopLoss: 2480,
+                takeProfit: 2700,
+                rsi: 55.2,
+                macd: "GOLDEN_CROSS",
+                ema: "BULLISH",
+                volume: 2.1,
+                prediction: "温和看涨，有望突破 $2,600",
+                risk: "MEDIUM"
+            },
+            {
+                symbol: "SOL/USDT",
+                signal: "STRONG_BUY",
+                confidence: 0.82,
+                price: 102.45,
+                change: 5.8,
+                entry: 101,
+                stopLoss: 95,
+                takeProfit: 115,
+                rsi: 38.9,
+                macd: "GOLDEN_CROSS",
+                ema: "BULLISH",
+                volume: 3.2,
+                prediction: "放量突破，看涨至 $115",
+                risk: "LOW"
+            },
+            {
+                symbol: "BNB/USDT",
+                signal: "NEUTRAL",
+                confidence: 0.65,
+                price: 345.67,
+                change: -0.5,
+                entry: 346,
+                stopLoss: 335,
+                takeProfit: 360,
+                rsi: 48.5,
+                macd: "NEUTRAL",
+                ema: "NEUTRAL",
+                volume: 1.1,
+                prediction: "震荡整理，观望为主",
+                risk: "MEDIUM"
+            },
+            {
+                symbol: "XRP/USDT",
+                signal: "SELL",
+                confidence: 0.72,
+                price: 0.62,
+                change: -2.3,
+                entry: 0.63,
+                stopLoss: 0.68,
+                takeProfit: 0.55,
+                rsi: 68.5,
+                macd: "DEATH_CROSS",
+                ema: "BEARISH",
+                volume: 1.5,
+                prediction: "短线超跌，可能测试 $0.55 支撑",
+                risk: "MEDIUM"
+            },
+            {
+                symbol: "ADA/USDT",
+                signal: "BUY",
+                confidence: 0.70,
+                price: 0.52,
+                change: 1.2,
+                entry: 0.51,
+                stopLoss: 0.48,
+                takeProfit: 0.58,
+                rsi: 45.2,
+                macd: "GOLDEN_CROSS",
+                ema: "SLIGHTLY_BULLISH",
+                volume: 1.3,
+                prediction: "温和反弹，目标 $0.58",
+                risk: "LOW"
+            }
+        ];
+        
+        let currentSignals = [];
+        
+        function init() {
+            scanMarket();
+            updatePrices();
+        }
+        
+        function scanMarket() {
+            const btn = document.getElementById('scanBtn');
+            btn.classList.add('loading');
+            btn.textContent = '🔄 扫描中...';
+            
+            // 模拟扫描延迟
+            setTimeout(() => {
+                currentSignals = mockSignals;
+                renderSignals(currentSignals);
+                updateStats();
+                updateDetail(currentSignals[0]);
+                
+                btn.classList.remove('loading');
+                btn.textContent = '🔄 扫描市场';
+                
+                document.getElementById('lastUpdate').textContent = 
+                    '最后更新: ' + new Date().toLocaleTimeString();
+            }, 1500);
+        }
+        
+        function renderSignals(signals) {
+            const list = document.getElementById('signalList');
+            
+            list.innerHTML = signals.map((s, i) => `
+                <div class="signal-item ${getSignalClass(s.signal)}" onclick="updateDetail(signals[${i}])">
+                    <div>
+                        <div class="symbol">${s.symbol.replace('/USDT', '')}</div>
+                        <div class="signal-info">${getExchangeName(s.signal)}</div>
+                    </div>
+                    <div>
+                        <div class="signal-price">
+                            <div class="price-value">$${s.price.toLocaleString()}</div>
+                            <div class="price-change ${s.change >= 0 ? 'green' : 'red'}">
+                                ${s.change >= 0 ? '↑' : '↓'} ${Math.abs(s.change)}%
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="signal-price">
+                            <div class="price-value">${getSignalIcon(s.signal)} ${s.signal.replace('_', ' ')}</div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" style="width: ${s.confidence * 100}%; background: ${getConfidenceColor(s.confidence)};"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 12px; color: #888;">置信度</div>
+                        <div style="font-weight: 700; color: ${getConfidenceColor(s.confidence)};">${(s.confidence * 100).toFixed(0)}%</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function getSignalClass(signal) {
+            const map = {
+                'STRONG_BUY': 'strong-buy',
+                'BUY': 'buy',
+                'NEUTRAL': 'neutral',
+                'SELL': 'sell',
+                'STRONG_SELL': 'strong-sell'
+            };
+            return map[signal] || 'neutral';
+        }
+        
+        function getSignalIcon(signal) {
+            const map = {
+                'STRONG_BUY': '🟢',
+                'BUY': '🟢',
+                'NEUTRAL': '🟡',
+                'SELL': '🔴',
+                'STRONG_SELL': '🔴'
+            };
+            return map[signal] || '⚪';
+        }
+        
+        function getExchangeName(signal) {
+            const map = {
+                'STRONG_BUY': '强烈买入',
+                'BUY': '买入',
+                'NEUTRAL': '中性',
+                'SELL': '卖出',
+                'STRONG_SELL': '强烈卖出'
+            };
+            return map[signal] || '未知';
+        }
+        
+        function getConfidenceColor(conf) {
+            if (conf >= 0.8) return '#00ff88';
+            if (conf >= 0.6) return '#ffd700';
+            return '#ff6b81';
+        }
+        
+        function updateStats() {
+            const buyCount = currentSignals.filter(s => s.signal.includes('BUY')).length;
+            const sellCount = currentSignals.filter(s => s.signal.includes('SELL')).length;
+            const avgConf = currentSignals.reduce((a, b) => a + b.confidence, 0) / currentSignals.length;
+            
+            document.getElementById('buySignals').textContent = buyCount;
+            document.getElementById('sellSignals').textContent = sellCount;
+            document.getElementById('avgConfidence').textContent = (avgConf * 100).toFixed(0) + '%';
+            document.getElementById('totalPairs').textContent = currentSignals.length;
+        }
+        
+        function updateDetail(signal) {
+            const rr = ((signal.takeProfit - signal.entry) / (signal.entry - signal.stopLoss)).toFixed(1);
+            
+            document.getElementById('detailSymbol').textContent = signal.symbol;
+            document.getElementById('detailExchange').textContent = 'BINANCE';
+            document.getElementById('detailSignal').textContent = getSignalIcon(signal.signal) + ' ' + getExchangeName(signal.signal);
+            document.getElementById('detailSignal').style.background = signal.signal.includes('BUY') ? 
+                'rgba(0,255,136,0.2)' : signal.signal.includes('SELL') ? 'rgba(255,71,87,0.2)' : 'rgba(255,215,0,0.2)';
+            document.getElementById('detailPrice').textContent = '$' + signal.price.toLocaleString();
+            document.getElementById('detailEntry').textContent = '$' + signal.entry.toLocaleString();
+            document.getElementById('detailSL').textContent = '$' + signal.stopLoss.toLocaleString();
+            document.getElementById('detailTP').textContent = '$' + signal.takeProfit.toLocaleString();
+            document.getElementById('detailRR').textContent = '1:' + rr;
+            document.getElementById('detailConfidence').textContent = (signal.confidence * 100).toFixed(0) + '%';
+            document.getElementById('detailPrediction').textContent = signal.prediction;
+            
+            // 风险指示
+            ['riskLow', 'riskMed', 'riskHigh'].forEach(id => 
+                document.getElementById(id).classList.remove('active'));
+            document.getElementById('risk' + signal.risk[0] + signal.risk.slice(1).toLowerCase()).classList.add('active');
+            
+            // 指标
+            document.getElementById('indRSI').textContent = signal.rsi.toFixed(1);
+            document.getElementById('indMACD').textContent = signal.macd === 'GOLDEN_CROSS' ? '金叉' : signal.macd === 'DEATH_CROSS' ? '死叉' : '中性';
+            document.getElementById('indEMA20').textContent = signal.ema === 'BULLISH' ? '多头' : signal.ema === 'BEARISH' ? '空头' : '中性';
+            document.getElementById('indVolume').textContent = signal.volume.toFixed(1) + 'x';
+        }
+        
+        function filterSignals(type) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            let filtered;
+            if (type === 'all') {
+                filtered = currentSignals;
+            } else if (type === 'buy') {
+                filtered = currentSignals.filter(s => s.signal.includes('BUY'));
+            } else if (type === 'sell') {
+                filtered = currentSignals.filter(s => s.signal.includes('SELL'));
+            } else if (type === 'strong') {
+                filtered = currentSignals.filter(s => s.signal.includes('STRONG'));
+            }
+            
+            renderSignals(filtered);
+        }
+        
+        function exportCSV() {
+            const headers = ['Symbol', 'Signal', 'Confidence', 'Price', 'Entry', 'StopLoss', 'TakeProfit', 'RSI', 'Risk'];
+            const rows = currentSignals.map(s => [
+                s.symbol, s.signal, s.confidence.toFixed(2), s.price, 
+                s.entry, s.stopLoss, s.takeProfit, s.rsi.toFixed(1), s.risk
+            ]);
+            
+            const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'trading_signals.csv';
+            a.click();
+        updatePrices() {
+ }
+        
+        function            // 模拟价格波动
+            setInterval(() => {
+                document.getElementById('btcPrice').textContent = 
+                    '$' + (45234 + Math.random() * 100 - 50).toFixed(0);
+                document.getElementById('ethPrice').textContent = 
+                    '$' + (2567 + Math.random() * 20 - 10).toFixed(0);
+            }, 3000);
+        }
+        
+        function addToWatchlist() {
+            const symbol = prompt('输入交易对 (例如: BTC/USDT):');
+            if (symbol) {
+                const list = document.getElementById('watchlist');
+                const item = document.createElement('div');
+                item.className = 'watch-item';
+                item.innerHTML = `
+                    <span class="watch-symbol">${symbol}</span>
+                    <span class="watch-price">$0.00</span>
+                `;
+                list.appendChild(item);
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>
